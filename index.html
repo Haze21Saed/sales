@@ -98,7 +98,6 @@ label{position:relative}
 </form>
 <div class="bar"><input id="q" placeholder="ابحث بالكود أو الاسم"></div>
 <form id="rf"><label>كود المنتج<input name="code" required></label><label>كمية جديدة وصلت<input type="number" name="qty" min="0.01" step="any" required></label><button>زوّد المخزن</button></form>
-<p id="low"></p>
 <div id="prodList"></div>
 </section>
 
@@ -200,8 +199,6 @@ function render(){
  $('#prodList').innerHTML=table(['الكود','المنتج','سعر الشراء','سعر البيع','المخزن','التاجر','آخر فاتورة',''],S.products.filter(p=>(p.code+' '+p.name+' '+(p.supplier||'')).toLowerCase().includes(q)).map(p=>[esc(p.code),esc(p.name),p.cost>0?money(p.cost):'-',money(p.price),isLow(p)?'<b style="color:var(--bad)">'+(+p.qty)+' (قليل)</b>':+p.qty,esc(p.supplier||'-'),esc(p.invDate||'-'),btn('edit',p.code,'تعديل')+' '+btn('delProd',p.code,'حذف')]));
  const inv=S.sales.filter(s=>cur&&s.inv===cur);
  $('#cur').innerHTML=salesRows(inv)+'<p><b>إجمالي الفاتورة: '+money(sum(inv,val))+'</b></p>';
- const low=S.products.filter(isLow);
- $('#low').textContent=low.length?'منتجات قربت تخلص: '+low.map(p=>p.name).join('، '):'';
  const a=period(),t=$('#type').value;
  const miss=a.filter(s=>!(s.cost>0)).length;
  let h='<div class="total">إجمالي المبيعات: '+money(sum(a,val))+'</div><div class="total">المكسب: '+money(profit(a))+'</div>'+(miss?'<p>المكسب لا يشمل '+miss+' عملية ليس لها سعر شراء.</p>':'')+'<p>عدد العمليات: '+a.length+'، عدد القطع: '+sum(a,s=>+s.qty)+'</p>';
@@ -213,7 +210,7 @@ const sf=$('#sf').elements, pf=$('#pf').elements;
 const now=new Date(), today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 sf.date.value=$('#rdate').value=today;
 function show(id){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===id));render()}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{say('');show(b.dataset.tab)});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{say('');showVal=false;show(b.dataset.tab)});
 sf.code.oninput=()=>{const p=find(sf.code.value.trim());$('#hint').textContent=p?p.name+'، المتاح: '+p.qty:'';if(p)sf.price.value=p.price};
 sf.date.onchange=$('#q').oninput=$('#type').onchange=$('#rdate').onchange=()=>render();
 $('#sf').onsubmit=e=>{e.preventDefault();const p=find(sf.code.value.trim()),qty=+sf.qty.value;
@@ -271,11 +268,12 @@ $('#csv').onclick=()=>{const c=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;ret
 const uid=()=>Date.now()+'-'+Math.random().toString(36).slice(2,7);
 const card=(t,v)=>'<div>'+t+'<b>'+v+'</b></div>';
 const sold=d=>S.sales.filter(s=>s.date.startsWith(d));
-const base=render;
+const base=render;let showVal=false;
+$('#dash').onclick=e=>{if(e.target.closest('[data-val]')){showVal=!showVal;render()}};
 render=function(){base();
  const mo=today.slice(0,7),y=today.slice(0,4);
  const months=Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')),tot=months.map(m=>sum(sold(m),val)),max=Math.max(1,...tot);
- $('#dash').innerHTML='<div class="cards">'+card('مبيعات النهارده',money(sum(sold(today),val)))+card('مبيعات الشهر',money(sum(sold(mo),val)))+card('مبيعات السنة',money(sum(sold(y),val)))+card('مكسب الشهر',money(profit(sold(mo))))+card('قيمة المخزن بسعر الشراء',money(sum(S.products,p=>(p.cost||0)*p.qty)))+card('منتجات قربت تخلص',S.products.filter(isLow).length)+'</div><h2>مبيعات شهور '+y+'</h2><div class="chart">'+tot.map((v,i)=>'<span title="'+money(v)+'"><i style="height:'+v/max*85+'%"></i>'+(i+1)+'</span>').join('')+'</div>';
+ $('#dash').innerHTML='<div class="cards">'+card('مبيعات النهارده',money(sum(sold(today),val)))+card('مبيعات الشهر',money(sum(sold(mo),val)))+card('مبيعات السنة',money(sum(sold(y),val)))+card('مكسب الشهر',money(profit(sold(mo))))+card('منتجات قربت تخلص',S.products.filter(isLow).length)+'</div><div class="bar"><button type="button" data-val>'+(showVal?'إخفاء قيمة البضاعة':'إظهار قيمة البضاعة')+'</button></div>'+(showVal?'<div class="cards">'+card('قيمة البضاعة بسعر الشراء',money(sum(S.products,p=>(p.cost||0)*p.qty)))+card('قيمة البضاعة بسعر البيع',money(sum(S.products,p=>p.price*p.qty)))+'</div>':'')+'<h2>مبيعات شهور '+y+'</h2><div class="chart">'+tot.map((v,i)=>'<span title="'+money(v)+'"><i style="height:'+v/max*85+'%"></i>'+(i+1)+'</span>').join('')+'</div>';
  $('#short').innerHTML=S.products.some(isLow)?table(['الحالة','الكود','المنتج','المتبقي','حد التنبيه'],S.products.filter(isLow).sort((a,b)=>a.qty-b.qty).map(p=>[p.qty<=0?'<b style="color:var(--bad)">خلص</b>':'قرب يخلص',esc(p.code),esc(p.name),+p.qty,+(p.min??5)])):'<p>لا توجد منتجات ناقصة.</p>';
  $('#shop').value=S.shop||'';
  let lc=0;try{lc=+localStorage.getItem(LK)||0}catch(e){}
