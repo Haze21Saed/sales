@@ -50,12 +50,14 @@ label{position:relative}
 <button data-tab="home">الرئيسية</button>
 <button data-tab="sell">المبيعات</button>
 <button data-tab="prod">المنتجات</button>
+<button data-tab="pur">الفواتير الواردة</button>
 <button data-tab="rep">التقارير</button>
 <button data-tab="data">حفظ البيانات</button>
 </header>
 <div id="invoice"></div>
 <main>
 <div id="msg" role="status"></div>
+<div class="bar"><span id="dstat"></span><button type="button" id="dallow" class="go" hidden>فعّل الحفظ على الجهاز</button></div>
 
 <section id="home"><p id="bk"></p><div id="dash"></div>
 <h2>منتجات خلصت أو قربت تخلص</h2>
@@ -87,12 +89,39 @@ label{position:relative}
 <label>سعر البيع<input type="number" name="price" min="0" step="any" required></label>
 <label>الكمية في المخزن<input type="number" name="qty" step="any" required></label>
 <label>نبّهني لما يوصل إلى<input type="number" name="min" min="0" step="any" placeholder="1"></label>
+<label>اسم التاجر<input name="supplier" list="sups"></label>
+<label>تاريخ آخر فاتورة<input type="date" name="invDate"></label>
 <button class="go">احفظ المنتج</button>
+<button type="button" id="pcancel" hidden>إلغاء التعديل</button>
 </form>
 <div class="bar"><input id="q" placeholder="ابحث بالكود أو الاسم"></div>
 <form id="rf"><label>كود المنتج<input name="code" required></label><label>كمية جديدة وصلت<input type="number" name="qty" min="0.01" step="any" required></label><button>زوّد المخزن</button></form>
 <p id="low"></p>
 <div id="prodList"></div>
+</section>
+
+<section id="pur">
+<h2>فاتورة واردة جديدة</h2>
+<form id="hf">
+<label>اسم التاجر<input name="supplier" list="sups" required></label>
+<label>تاريخ الفاتورة<input type="date" name="date" required></label>
+<label>رقم الفاتورة (اختياري)<input name="no"></label>
+</form>
+<datalist id="sups"></datalist>
+<form id="if">
+<label>الكود<input name="code" required autocomplete="off"></label>
+<label>اسم المنتج<input name="name" required></label>
+<label>الكمية<input type="number" name="qty" min="0.01" step="any" required></label>
+<label>سعر الشراء<input type="number" name="cost" min="0" step="any" required></label>
+<label>سعر البيع<input type="number" name="price" min="0" step="any" required></label>
+<button>ضيف للفاتورة</button>
+</form>
+<p id="ihint"></p>
+<div id="draft"></div>
+<div class="bar"><button type="button" class="go" id="psave">احفظ الفاتورة</button></div>
+<h2>الفواتير المحفوظة</h2>
+<div class="bar"><input id="pq" placeholder="ابحث بالتاجر أو التاريخ أو رقم الفاتورة أو الصنف"></div>
+<div id="purList"></div>
 </section>
 
 <section id="rep">
@@ -112,6 +141,9 @@ label{position:relative}
 <p>الملف ده فيه البرنامج + المنتجات + المبيعات. ابعته للجهاز التاني (واتساب، فلاشة، إيميل) وافتحه هناك وهتلاقي كل حاجة. لو اشتغلت على الجهازين خد دايمًا أحدث نسخة وكمّل عليها، ومتعدّلش على جهازين في نفس الوقت.</p>
 <p id="stamp"></p>
 <div class="bar"><button id="share">شارك نسخة (جيميل / Drive / واتساب)</button></div>
+<h2>حفظ يومي تلقائي على الجهاز</h2>
+<p>اختار مرة واحدة فولدر "نظام مبيعات" على E. البرنامج هيحفظ فيه كل يوم ملف مبيعات (يفتح بإكسل) ونسخة احتياطية كاملة، ويحدّثهم مع كل تغيير.</p>
+<div class="bar"><button type="button" class="go" id="dpick">اختار فولدر الحفظ</button></div>
 <h2>حفظ تلقائي على Google Drive</h2>
 <p>النسخة بتتحفظ في مساحة التطبيق الخاصة بيك على Drive (مش بتظهر وسط ملفاتك). على أي جهاز جديد سجّل بنفس الحساب واضغط استرجاع.</p>
 <div class="bar"><label>Client ID من Google Cloud<input id="gid" dir="ltr" placeholder="xxxx.apps.googleusercontent.com"></label>
@@ -153,7 +185,7 @@ function render(){
   const day=S.sales.filter(s=>s.date===sf.date.value);
  $('#dayList').innerHTML='<div class="total">'+money(sum(day,val))+'</div>'+salesRows(day);
  const q=$('#q').value.trim().toLowerCase();
- $('#prodList').innerHTML=table(['الكود','المنتج','سعر الشراء','سعر البيع','المخزن',''],S.products.filter(p=>(p.code+' '+p.name).toLowerCase().includes(q)).map(p=>[esc(p.code),esc(p.name),p.cost>0?money(p.cost):'-',money(p.price),isLow(p)?'<b style="color:var(--bad)">'+(+p.qty)+' (قليل)</b>':+p.qty,btn('edit',p.code,'تعديل')+' '+btn('delProd',p.code,'حذف')]));
+ $('#prodList').innerHTML=table(['الكود','المنتج','سعر الشراء','سعر البيع','المخزن','التاجر','آخر فاتورة',''],S.products.filter(p=>(p.code+' '+p.name+' '+(p.supplier||'')).toLowerCase().includes(q)).map(p=>[esc(p.code),esc(p.name),p.cost>0?money(p.cost):'-',money(p.price),isLow(p)?'<b style="color:var(--bad)">'+(+p.qty)+' (قليل)</b>':+p.qty,esc(p.supplier||'-'),esc(p.invDate||'-'),btn('edit',p.code,'تعديل')+' '+btn('delProd',p.code,'حذف')]));
  const inv=S.sales.filter(s=>cur&&s.inv===cur);
  $('#cur').innerHTML=salesRows(inv)+'<p><b>إجمالي الفاتورة: '+money(sum(inv,val))+'</b></p>';
  const low=S.products.filter(isLow);
@@ -179,22 +211,31 @@ $('#sf').onsubmit=e=>{e.preventDefault();const p=find(sf.code.value.trim()),qty=
  if(!cur)cur=S.next=(S.next||0)+1;
  S.sales.push({inv:cur,cust:sf.cust.value.trim(),cost:p.cost||0,id:Date.now()+'-'+Math.random().toString(36).slice(2,7),date:sf.date.value,code:p.code,name:p.name,qty,price:+sf.price.value});
  say('');save();sf.code.value=sf.price.value='';sf.qty.value=1;$('#hint').textContent='';render();sf.code.focus()};
-$('#pf').onsubmit=e=>{e.preventDefault();const x={code:pf.code.value.trim(),name:pf.name.value.trim(),price:+pf.price.value,cost:+pf.cost.value,min:pf.min.value===''?5:+pf.min.value,qty:+pf.qty.value};
+let editing=null;
+function setEdit(code){editing=code;$('#pcancel').hidden=code===null;$('#pf .go').textContent=code===null?'احفظ المنتج':'احفظ التعديل'}
+setEdit(null);
+$('#pcancel').onclick=()=>{$('#pf').reset();setEdit(null);say('');pf.code.focus()};
+const sameCode=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+$('#pf').onsubmit=e=>{e.preventDefault();const x={code:pf.code.value.trim(),name:pf.name.value.trim(),price:+pf.price.value,cost:+pf.cost.value,min:pf.min.value===''?5:+pf.min.value,qty:+pf.qty.value,supplier:pf.supplier.value.trim(),invDate:pf.invDate.value};
  if(!x.code||!x.name)return say('اكتب الكود والاسم.');
- const p=find(x.code);p?Object.assign(p,x):S.products.push(x);
- say(p?'تم تعديل المنتج '+x.code:'');save();e.target.reset();render();pf.code.focus()};
+ const old=editing===null?null:find(editing);
+ const dup=S.products.find(p=>p!==old&&sameCode(p.code,x.code));
+ if(dup){const m='في منتج بنفس الكود ده: '+dup.code+' - '+dup.name+'. مفيش حاجة اتحفظت.';say(m);alert(m);return pf.code.focus()}
+ if(old){if(old.code!==x.code)S.sales.forEach(s=>{if(s.code===old.code)s.code=x.code});if(old.code!==x.code)purs().forEach(h=>h.items.forEach(i=>{if(i.code===old.code)i.code=x.code}));Object.assign(old,x)}else S.products.push(x);
+ say(old?'تم تعديل المنتج '+x.code:'تم إضافة المنتج '+x.code);save();e.target.reset();setEdit(null);render();pf.code.focus()};
 let armed='';
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const{act,i}=b.dataset;
- if(act==='edit'){const p=find(i);for(const k of['code','name','cost','price','qty','min'])pf[k].value=p[k]??'';return pf.name.focus()}
+ if(act==='edit'){const p=find(i);for(const k of['code','name','cost','price','qty','min','supplier','invDate'])pf[k].value=p[k]??'';setEdit(p.code);say('');return pf.name.focus()}
  if(armed!==act+i){armed=act+i;b.textContent='اضغط مرة أخرى للتأكيد';return}
- if(act==='delProd')S.products=S.products.filter(p=>p.code!==i);
+ if(act==='delProd'){S.products=S.products.filter(p=>p.code!==i);if(editing===i){$('#pf').reset();setEdit(null)}}
+ else if(act==='delPur')delPur(i);
  else{const s=S.sales.find(s=>s.id===i),p=find(s.code);if(p)p.qty=+(p.qty+ +s.qty).toFixed(3);S.sales=S.sales.filter(x=>x!==s)}
  armed='';save();render()});
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 const LK='salesSystemLastCopy';
 function copied(){try{localStorage.setItem(LK,String(Date.now()))}catch(e){}}
 function appCopy(){const root=document.documentElement.cloneNode(true),q=x=>root.querySelector(x);
- ['#dash','#short','#prodList','#cur','#dayList','#report','#invoice','#low','#hint','#msg','#bk','#stamp'].forEach(x=>{const el=q(x);if(el)el.innerHTML=''});
+ ['#dash','#short','#prodList','#cur','#dayList','#report','#invoice','#low','#hint','#msg','#bk','#stamp','#dstat','#purList','#draft','#sups','#ihint'].forEach(x=>{const el=q(x);if(el)el.innerHTML=''});
  root.querySelectorAll('.sug').forEach(e=>e.remove());
  root.querySelectorAll('[hidden]').forEach(e=>e.removeAttribute('hidden'));
  root.querySelectorAll('[aria-pressed]').forEach(e=>e.removeAttribute('aria-pressed'));
@@ -204,7 +245,7 @@ function appCopy(){const root=document.documentElement.cloneNode(true),q=x=>root
  return '<!doctype html>\n'+root.outerHTML}
 $('#appcopy').onclick=()=>{save();download('sales-system-'+today+'.html',appCopy(),'text/html');copied();render();say('')};
 $('#backup').onclick=()=>{save();download('sales-backup-'+today+'.json',JSON.stringify(S),'application/json');copied();render()};
-$('#restore').onchange=async e=>{try{let t=await e.target.files[0].text();if(t.trim()[0]==='<'){const m=new DOMParser().parseFromString(t,'text/html').querySelector('#seed');t=m?m.textContent.trim():'';if(!t){e.target.value='';return say('ده ملف البرنامج القديم ومفيهوش بيانات. افتحه ونزّل منه نسخة احتياطية (ملف JSON) وبعدها استرجعها هنا.')}}const d=JSON.parse(t);if(!valid(d))throw 0;S=d;canSave=true;save();render();say('تم استرجاع البيانات.')}catch(x){say('الملف ليس نسخة احتياطية صحيحة.')}e.target.value=''};
+$('#restore').onchange=async e=>{try{let t=await e.target.files[0].text();if(t.trim()[0]==='<'){const m=new DOMParser().parseFromString(t,'text/html').querySelector('#seed');t=m?m.textContent.trim():'';if(!t){e.target.value='';return say('ده ملف البرنامج القديم ومفيهوش بيانات. افتحه ونزّل منه نسخة احتياطية (ملف JSON) وبعدها استرجعها هنا.')}}const d=JSON.parse(t);if(!valid(d))throw 0;S=d;canSave=true;$('#pf').reset();setEdit(null);save();render();say('تم استرجاع البيانات.')}catch(x){say('الملف ليس نسخة احتياطية صحيحة.')}e.target.value=''};
 $('#print').onclick=()=>print();
 $('#ninv').onclick=()=>{cur=null;sf.cust.value='';render();sf.code.focus()};
 $('#pinv').onclick=()=>{const a=S.sales.filter(s=>cur&&s.inv===cur);if(!a.length)return say('أضف منتجًا للفاتورة أولًا.');
@@ -262,7 +303,7 @@ $('#gsync').onclick=async()=>{try{say('');await push();say('تم الحفظ عل
 $('#grest').onclick=async()=>{try{const id=await fid();if(!id)return say('مفيش نسخة على Drive لسه.');
  const d=await(await gf('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media')).json();if(!valid(d))return say('النسخة على Drive تالفة.');
  if(!confirm('هتستبدل البيانات الحالية ('+S.products.length+' منتج) بنسخة Drive ('+d.products.length+' منتج). تكمّل؟'))return;
- S=d;canSave=true;save();render();say('تم الاسترجاع من Drive.')}catch(e){say(String(e))}};
+ S=d;canSave=true;$('#pf').reset();setEdit(null);save();render();say('تم الاسترجاع من Drive.')}catch(e){say(String(e))}};
 const _save=save;save=function(){_save();if(cid()&&tok&&Date.now()<tokExp){clearTimeout(at);at=setTimeout(()=>push().catch(()=>{}),3000)}};
 $('#share').onclick=async()=>{const f=new File([JSON.stringify(S)],'sales-backup-'+today+'.json',{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'نسخة نظام المبيعات'});copied();render()}catch(e){}}
@@ -270,6 +311,70 @@ $('#share').onclick=async()=>{const f=new File([JSON.stringify(S)],'sales-backup
 gstat();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js');
+const FK='salesSystemDayFiles';let dir=null,dt,chain=Promise.resolve();
+const dnow=()=>{const n=new Date();return new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('salesFolder',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onerror=()=>no(o.error);
+ o.onsuccess=()=>{const db=o.result,t=db.transaction('h',mode),r=fn(t.objectStore('h'));t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>{db.close();no(t.error)}}})}
+function dshow(text,bad,ask){const e=$('#dstat');e.textContent=text;e.style.color=bad?'var(--bad)':'var(--mute)';$('#dallow').hidden=!ask}
+async function put(name,text){const h=await dir.getFileHandle(name,{create:true}),w=await h.createWritable();await w.write(text);await w.close()}
+const csvText=a=>'\ufeff'+[['التاريخ','الفاتورة','العميل','الكود','المنتج','الكمية','السعر','الإجمالي'],...a.map(s=>[s.date,s.inv||'',s.cust||'',s.code,s.name,s.qty,s.price,+val(s).toFixed(2)]),['الإجمالي','','','','','','',+sum(a,val).toFixed(2)]].map(r=>r.map(v=>'"'+String(v).replace(/^(?=[=+\-@])/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+async function writeDays(){
+ if(!dir)return dshow(window.showDirectoryPicker?'الحفظ اليومي على الجهاز لسه مش متفعّل (من تبويب حفظ البيانات).':'المتصفح ده مش بيدعم الحفظ على الجهاز. استخدم Chrome أو Edge.',true,false);
+ try{if(await dir.queryPermission({mode:'readwrite'})!=='granted')return dshow('الحفظ على الجهاز واقف ومحتاج إذنك.',true,true);
+  if(!canSave||(!S.products.length&&!S.sales.length&&!S.updated))return dshow('',false,false);
+  let done={};try{done=JSON.parse(localStorage.getItem(FK))||{}}catch(e){}
+  const d=dnow(),days=new Set([d,...Object.keys(done),...S.sales.map(s=>s.date)]);
+  for(const day of days){const text=csvText(S.sales.filter(s=>s.date===day));
+   if(day===d||done[day]!==text){await put('مبيعات-'+day+'.csv',text);done[day]=text}}
+  if(S.products.length||S.sales.length)await put('نسخة-'+d+'.json',JSON.stringify(S));
+  try{localStorage.setItem(FK,JSON.stringify(done))}catch(e){}
+  dshow('اتحفظ في فولدر "'+dir.name+'" الساعة '+new Date().toLocaleTimeString('ar-EG'),false,false)
+ }catch(e){dshow('الحفظ على الجهاز فشل. اتأكد إن الفولدر موجود وإن ملف المبيعات مش مفتوح في إكسل.',true,false)}}
+const sync=()=>chain=chain.then(writeDays);
+const _save2=save;save=function(){_save2();clearTimeout(dt);dt=setTimeout(sync,500)};
+$('#dpick').onclick=async()=>{if(!window.showDirectoryPicker)return say('المتصفح ده مش بيدعم الحفظ على الجهاز. استخدم Chrome أو Edge.');
+ try{dir=await showDirectoryPicker({mode:'readwrite'})}catch(e){return}
+ try{localStorage.removeItem(FK)}catch(e){}
+ try{await idb('readwrite',o=>o.put(dir,'dir'))}catch(e){say('الفولدر مش هيتفتكر بعد ما تقفل البرنامج.')}sync()};
+$('#dallow').onclick=async()=>{try{await dir.requestPermission({mode:'readwrite'})}catch(e){}sync()};
+idb('readonly',o=>o.get('dir')).then(h=>{dir=h||null}).catch(()=>{}).then(sync);
+setInterval(sync,6e5);
+
+const purs=()=>S.purchases||(S.purchases=[]);
+const hf=$('#hf').elements, it=$('#if').elements;let draft=[];
+hf.date.value=today;$('#hf').onsubmit=e=>e.preventDefault();
+function itemsTable(a,draftMode){return table(['الكود','المنتج','الكمية','سعر الشراء','الإجمالي',''],a.map((x,n)=>[esc(x.code),esc(x.name),+x.qty,money(x.cost),money(x.qty*x.cost),draftMode?'<button type="button" data-rm="'+n+'">شيل</button>':'']))}
+function drawDraft(){$('#draft').innerHTML=draft.length?itemsTable(draft,true)+'<p><b>إجمالي الفاتورة: '+money(sum(draft,x=>x.qty*x.cost))+'</b></p>':''}
+function drawPurs(){const q=$('#pq').value.trim().toLowerCase();
+ const a=purs().filter(h=>[h.supplier,h.date,h.no,...h.items.map(i=>i.code+' '+i.name)].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+ $('#purList').innerHTML=a.length?a.map(h=>'<details'+(q?' open':'')+'><summary>'+esc(h.date)+' | '+esc(h.supplier)+(h.no?' | رقم '+esc(h.no):'')+' | '+money(sum(h.items,x=>x.qty*x.cost))+'</summary>'+itemsTable(h.items)+'<div class="bar">'+btn('delPur',h.id,'حذف الفاتورة')+'</div></details>').join(''):'<p>لا توجد فواتير.</p>';
+ $('#sups').innerHTML=[...new Set([...purs().map(h=>h.supplier),...S.products.map(p=>p.supplier).filter(Boolean)])].map(n=>'<option value="'+esc(n)+'">').join('')}
+function latest(p){const h=purs().filter(h=>h.items.some(i=>sameCode(i.code,p.code))).sort((a,b)=>b.date.localeCompare(a.date))[0];p.supplier=h?h.supplier:'';p.invDate=h?h.date:''}
+function delPur(id){const h=purs().find(h=>h.id===id);if(!h)return;S.purchases=purs().filter(x=>x!==h);
+ h.items.forEach(i=>{const p=S.products.find(p=>sameCode(p.code,i.code));if(p){p.qty=+(p.qty-i.qty).toFixed(3);latest(p)}});say('تم حذف الفاتورة وخصم كمياتها من المخزن.')}
+const known=()=>S.products.find(p=>sameCode(p.code,it.code.value));
+let filled=false;
+it.code.addEventListener('input',()=>{const p=known();
+ if(p){it.name.value=p.name;it.cost.value=p.cost||'';it.price.value=p.price;filled=true}else if(filled){it.name.value=it.cost.value=it.price.value='';filled=false}
+ it.name.readOnly=!!p;$('#ihint').textContent=p?'منتج موجود: '+p.name+' (المتاح '+p.qty+'). الكمية هتزيد عليه.':''});
+suggest(it.code);
+$('#if').onsubmit=e=>{e.preventDefault();const p=known(),code=p?p.code:it.code.value.trim(),name=p?p.name:it.name.value.trim();
+ if(!code||!name)return say('اكتب الكود والاسم.');
+ if(draft.some(x=>sameCode(x.code,code)))return say('الصنف ده موجود في الفاتورة بالفعل. شيله وضيفه تاني لو عايز تعدّله.');
+ draft.push({code,name,qty:+it.qty.value,cost:+it.cost.value,price:+it.price.value});
+ say('');e.target.reset();filled=false;it.name.readOnly=false;$('#ihint').textContent='';drawDraft();it.code.focus()};
+$('#draft').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){draft.splice(+b.dataset.rm,1);drawDraft()}};
+$('#psave').onclick=()=>{const supplier=hf.supplier.value.trim(),date=hf.date.value,no=hf.no.value.trim();
+ if(!supplier||!date)return say('اكتب اسم التاجر وتاريخ الفاتورة.');
+ if(!draft.length)return say('ضيف صنف واحد على الأقل للفاتورة (زرار "ضيف للفاتورة").');
+ draft.forEach(x=>{let p=S.products.find(p=>sameCode(p.code,x.code));
+  if(!p){p={code:x.code,name:x.name,qty:0,min:5};S.products.push(p)}
+  p.qty=+(p.qty+x.qty).toFixed(3);
+  if(!p.invDate||date>=p.invDate){p.cost=x.cost;p.price=x.price;p.supplier=supplier;p.invDate=date}});
+ purs().push({id:uid(),supplier,date,no,items:draft});draft=[];$('#hf').reset();hf.date.value=dnow();save();render();drawDraft();say('اتحفظت الفاتورة والمخزن اتحدّث.')};
+$('#pq').oninput=()=>drawPurs();
+const base2=render;render=function(){base2();drawPurs()};
+
 show('home');
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
